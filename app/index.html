@@ -71,6 +71,7 @@
               </select>
             </label>
             <button id="applyLyrics" class="primary">套用歌詞</button>
+            <button id="makeRomaji" hidden>從日文自動產生羅馬拼音</button>
             <span id="applyNote" class="muted"></span>
           </div>
         </div>
@@ -112,6 +113,21 @@
         <button id="shiftMinus" title="所有時間往前 0.1 秒">全部 −0.1</button>
         <button id="shiftPlus" title="所有時間往後 0.1 秒">全部 +0.1</button>
       </div>
+      <div id="aiBox" class="ai-box">
+        <div class="row">
+          <button id="aiRun" class="primary">AI 自動對時間</button>
+          <label class="field inline">準確度
+            <select id="aiModel">
+              <option value="onnx-community/whisper-small_timestamped">準確（第一次下載約 240 MB）</option>
+              <option value="onnx-community/whisper-base_timestamped">快速（第一次下載約 80 MB）</option>
+            </select>
+          </label>
+          <button id="aiStop" hidden>停止</button>
+          <button id="aiUndo" hidden>還原成 AI 對之前</button>
+        </div>
+        <div id="aiBar" class="ai-bar" hidden><i></i></div>
+        <p id="aiNote" class="muted">AI 會聽整首歌，把每句歌詞對到它聽到的位置。三、四分鐘的歌大約要兩、三分鐘。對完再聽一次，粉紅色標記的句子比較沒把握，請特別檢查。</p>
+      </div>
       <canvas id="waveAll" class="wave-all" height="56" aria-label="整首歌的波形，點一下跳到那裡"></canvas>
       <canvas id="waveZoom" class="wave-zoom" height="120" aria-label="目前附近 10 秒的波形，可以拖動句子的開始線"></canvas>
       <div class="tapbar">
@@ -134,7 +150,8 @@
       <div id="countdown" class="countdown" hidden><i></i><i></i><i></i><span></span></div>
       <div id="untimed" class="untimed" hidden>
         <p>這首歌還沒排時間。</p>
-        <button id="goTime" class="primary">去排時間</button>
+        <button id="goAi" class="primary">讓 AI 自動對時間</button>
+        <button id="goTime">自己排時間</button>
       </div>
       </div>
       <canvas id="lane" class="lane" aria-hidden="true"></canvas>

@@ -16,8 +16,14 @@
     "productName": "SingAlong",
     "files": [
       "main.js",
+      "preload.js",
       "app/**",
-      "build/icon.png"
+      "ai/**",
+      "build/icon.png",
+      "!node_modules/onnxruntime-web/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
     ],
     "directories": {
       "output": "dist"
@@ -47,10 +53,15 @@
     },
     "portable": {
       "artifactName": "SingAlong-Portable-${version}.exe"
-    }
+    },
+    "asar": false
   },
   "devDependencies": {
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "kuromoji": "^0.1.2"
   }
 }

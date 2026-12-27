@@ -290,6 +290,8 @@
     renderAudioInfo();
     draft = null;
     renderPreview();
+    $('makeRomaji').hidden = !window.singalong || song.langs.indexOf('ja') < 0;
+    $('makeRomaji').textContent = song.langs.indexOf('ro') >= 0 ? '用日文重新產生羅馬拼音' : '從日文自動產生羅馬拼音';
   }
   function parseDraft() {
     const pl = $('fPerLine').value;
@@ -428,8 +430,9 @@
       clr.className = 'clr';
       clr.textContent = '清除';
       clr.title = '清除這句的時間';
-      clr.onclick = ev => { ev.stopPropagation(); l.s = null; l.e = null; save(); renderTime(); };
+      clr.onclick = ev => { ev.stopPropagation(); l.s = null; l.e = null; l.check = false; save(); renderTime(); };
       li.append(num, txt, tm('s'), tm('e'), clr);
+      if (l.check) { li.classList.add('check'); li.title = 'AI 對這句比較沒把握，請聽一次確認'; }
       li.onclick = () => {
         tapIdx = i;
         if (l.s != null) au.currentTime = Math.max(0, l.s - 1);
@@ -442,6 +445,7 @@
       return li;
     }));
     markRows();
+    renderAi();
   }
   function markRows() {
     const p = playingIndex(au.currentTime);
@@ -472,6 +476,7 @@
     history.push({ i: tapIdx, s: l.s, e: l.e, pe: prev ? prev.e : null });
     if (prev && prev.e != null && prev.e > t) prev.e = null;
     l.s = t;
+    l.check = false;
     if (l.e != null && l.e <= t) l.e = null;
     tapIdx++;
     save();
@@ -511,6 +516,7 @@
     if (k === 's' && l.e != null && v >= l.e) return toast('開始要在結束之前。');
     if (k === 'e' && v <= l.s) return toast('結束要在開始之後。');
     l[k] = v;
+    l.check = false;
     save();
     renderTime();
   }
@@ -623,9 +629,142 @@
     if (drag.k === 'e') t = Math.max(t, l.s + 0.05);
     l[drag.k] = Math.round(t * 100) / 100;
   });
-  const endDrag = () => { if (drag.i >= 0) { drag.i = -1; save(); renderTime(); } };
+  const endDrag = () => { if (drag.i >= 0) { L()[drag.i].check = false; drag.i = -1; save(); renderTime(); } };
   $('waveZoom').addEventListener('pointerup', endDrag);
   $('waveZoom').addEventListener('pointercancel', endDrag);
+
+
+  // ---------- AI 自動對時間 ----------
+  const bridge = window.singalong || null;
+  const ASR_LANG = { ja: 'japanese', ro: 'japanese', zh: 'chinese', en: 'english', ko: 'korean' };
+  let aiBusy = false, aiBefore = null;
+  // 選哪一行給 AI 對：日文最好（AI 聽到的就是日文），其次中文、英文、韓文、羅馬拼音
+  function aiTrack() {
+    for (const lg of ['ja', 'zh', 'en', 'ko', 'ro']) { const p = song.langs.indexOf(lg); if (p >= 0) return p; }
+    return -1;
+  }
+  // 把音檔解碼成 AI 要的 16kHz 單聲道
+  async function audio16k() {
+    const blob = await getAudio(song.id);
+    if (!blob) throw new Error('找不到音檔，請在「歌詞與音檔」重新選擇。');
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+    ctx.close();
+    const off = new OfflineAudioContext(1, Math.ceil(buf.duration * 16000), 16000);
+    const src = off.createBufferSource();
+    src.buffer = buf;
+    src.connect(off.destination);
+    src.start();
+    const out = await off.startRendering();
+    return { data: out.getChannelData(0), duration: buf.duration };
+  }
+  function aiShow(stage, value) {
+    $('aiBar').hidden = false;
+    $('aiBar').firstChild.style.width = Math.round(value * 100) + '%';
+    $('aiNote').textContent = stage;
+  }
+  function renderAi() {
+    const ok = !!bridge;
+    $('aiRun').disabled = !ok || aiBusy || !hasAudio || !L().length;
+    $('aiModel').disabled = aiBusy;
+    $('aiStop').hidden = !aiBusy;
+    $('aiUndo').hidden = aiBusy || !aiBefore;
+    if (!ok) $('aiNote').textContent = 'AI 自動對時間只能在 Windows 版的練唱機裡用。';
+    else if (!aiBusy && (!hasAudio || !L().length)) $('aiNote').textContent = '先在「歌詞與音檔」選好音檔、套用歌詞，AI 才能幫你對時間。';
+  }
+  async function aiRun() {
+    if (!bridge || aiBusy) return renderAi();
+    if (!hasAudio || !L().length) return renderAi();
+    const p = aiTrack();
+    if (p < 0) return toast('歌詞裡找不到 AI 能對的語言。');
+    const lang = song.langs[p], model = $('aiModel').value;
+    aiBusy = true;
+    renderAi();
+    au.pause();
+    const off = bridge.onAiProgress(m => {
+      if (m.stage === 'download') aiShow('第一次使用，正在下載 AI 模型：' + Math.round(m.loaded / 1048576) + ' / ' + Math.round(m.total / 1048576) + ' MB', m.value * 0.3);
+      else if (m.stage === 'listen') aiShow('AI 正在聽歌：' + Math.round(m.value * 100) + '%', 0.3 + m.value * 0.68);
+      else if (m.stage === 'align') aiShow('正在把歌詞對上去…', 0.99);
+    });
+    try {
+      aiShow('正在讀取音檔…', 0.02);
+      const lines = L().map(l => l.texts[p] || '');
+      const cached = song.asr && song.asr.model === model && song.asr.lang === ASR_LANG[lang] ? song.asr.chunks : null;
+      let job;
+      if (cached) job = { chunks: cached, lines, lang, duration: dur() };
+      else {
+        const a = await audio16k();
+        job = { audio: a.data.buffer, model, language: ASR_LANG[lang], lines, lang, duration: a.duration };
+      }
+      const res = await bridge.aiTime(job);
+      aiBefore = L().map(l => ({ s: l.s, e: l.e, check: l.check }));
+      song.asr = { model, lang: ASR_LANG[lang], chunks: res.chunks };
+      let unsure = 0;
+      res.times.forEach((t, i) => {
+        const l = L()[i];
+        l.s = t.s; l.e = t.e;
+        l.check = t.guessed || t.conf < 0.35;
+        if (l.check) unsure++;
+      });
+      tapIdx = L().length;
+      save(true);
+      aiShow(unsure ? 'AI 對好了。' + unsure + ' 句比較沒把握，標成粉紅色「請確認」，聽一次再微調。' : 'AI 對好了，每句都有對到。建議還是從頭聽一次。', 1);
+      toast('AI 對好了 ' + L().length + ' 句' + (unsure ? '，' + unsure + ' 句請確認' : ''));
+    } catch (err) {
+      const msg = String(err && err.message || err).replace(/^Error invoking remote method 'ai:time': (Error: )?/, '');
+      $('aiBar').hidden = true;
+      $('aiNote').textContent = msg === '已停止' ? '已停止。' : 'AI 沒有對成功：' + msg + '。如果是第一次使用，請確認電腦有連上網路（要下載模型）。';
+    } finally {
+      off();
+      aiBusy = false;
+      if (view === 'time') renderTime();
+      renderAi();
+    }
+  }
+  $('aiRun').onclick = aiRun;
+  $('aiStop').onclick = () => bridge && bridge.aiCancel();
+  $('aiUndo').onclick = () => {
+    if (!aiBefore) return;
+    aiBefore.forEach((b, i) => { if (L()[i]) Object.assign(L()[i], b); });
+    aiBefore = null;
+    save(true);
+    renderTime();
+    renderAi();
+    $('aiNote').textContent = '已還原成 AI 對之前的時間。';
+  };
+
+  // 從日文自動產生羅馬拼音：已經有拼音行就換掉，沒有就加在日文下面
+  async function makeRomaji() {
+    const ja = song.langs.indexOf('ja');
+    if (!bridge || ja < 0) return;
+    $('makeRomaji').disabled = true;
+    try {
+      const ro = await bridge.romaji(song.lines.map(l => l.texts[ja] || ''));
+      let rp = song.langs.indexOf('ro');
+      if (rp < 0) {
+        rp = ja + 1;
+        song.langs.splice(rp, 0, 'ro');
+        song.show.splice(rp, 0, true);
+        song.lines.forEach(l => l.texts.splice(rp, 0, ''));
+        if (song.main >= rp) song.main++;
+      }
+      song.lines.forEach((l, i) => { l.texts[rp] = ro[i] || ''; });
+      song.main = rp;
+      song.perLine = song.langs.length;
+      song.src = song.lines.map(l => l.texts.join('\n')).join('\n\n') + '\n';
+      built = new Map();
+      builtSig = '';
+      save(true);
+      renderEdit();
+      toast('羅馬拼音產生好了，' + song.lines.length + ' 句。有唸錯的地方可以直接在歌詞裡改，改完按「套用歌詞」。');
+    } catch (err) {
+      toast('羅馬拼音沒有產生成功：' + (err && err.message || err));
+    } finally {
+      $('makeRomaji').disabled = false;
+    }
+  }
+  $('makeRomaji').onclick = makeRomaji;
 
   // ---------- 練唱 ----------
   let built = new Map(), builtSig = '', focus = -2, loopIdx = -1;
@@ -690,6 +829,7 @@
     }));
     const timed = L().some(l => l.s != null);
     $('untimed').hidden = timed;
+    $('goAi').hidden = !bridge;
     $('sLoop').setAttribute('aria-pressed', loopIdx >= 0);
     updateStage(true);
   }
@@ -772,6 +912,7 @@
   $('sBigger').onclick = () => setSize(0.1);
   $('sFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $('v-sing').requestFullscreen().catch(() => {}));
   $('goTime').onclick = () => show('time');
+  $('goAi').onclick = () => { show('time'); aiRun(); };
   $('seek').oninput = () => { if (dur()) au.currentTime = $('seek').value / 1000 * dur(); };
 
   // 匯出
