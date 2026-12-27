@@ -1,0 +1,55 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test test/
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build installer and portable exe
+        run: npx electron-builder --win --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SingAlong-windows
+          path: dist/*.exe
+          if-no-files-found: error
+      - name: Read version
+        id: v
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Publish release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.version }}-build${{ github.run_number }}
+          name: 練唱機 ${{ steps.v.outputs.version }}（第 ${{ github.run_number }} 版）
+          make_latest: true
+          files: dist/*.exe
+          body: |
+            下載 `SingAlong-Setup-*.exe` 安裝，或下載 `SingAlong-Portable-*.exe` 不用安裝直接開。
+            Windows 第一次開可能跳出「Windows 已保護您的電腦」，按「其他資訊」→「仍要執行」即可（程式沒有付費簽章）。
