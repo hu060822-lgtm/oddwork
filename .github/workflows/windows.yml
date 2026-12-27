@@ -33,6 +33,17 @@ jobs:
         run: npx electron-builder --win --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Check the packaged AI modules load on Windows
+        shell: bash
+        env:
+          ELECTRON_RUN_AS_NODE: "1"
+        run: |
+          cd dist/win-unpacked/resources/app
+          ../../SingAlong.exe -e "
+            import('@huggingface/transformers').then(() => require('./ai/japanese.js').romajiLines(['朝の駅で　君を待つ']))
+              .then(r => { console.log('romaji:', r[0]); if (!/asa no eki/.test(r[0])) process.exit(1); })
+              .catch(e => { console.error(e); process.exit(1); });
+          "
       - uses: actions/upload-artifact@v4
         with:
           name: SingAlong-windows
