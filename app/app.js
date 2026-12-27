@@ -112,11 +112,8 @@
   async function renderLibrary() {
     const list = (await allSongs()).sort((a, b) => b.updated - a.updated);
     $('emptyLib').hidden = list.length > 0;
-    $('songList').replaceChildren(...list.map((s, n) => {
+    $('songList').replaceChildren(...list.map(s => {
       const li = document.createElement('li');
-      const num = document.createElement('span');
-      num.className = 'num';
-      num.textContent = String(n + 1).padStart(2, '0');
       const open = document.createElement('button');
       open.className = 'open';
       const b = document.createElement('b');
@@ -124,8 +121,14 @@
       const info = document.createElement('span');
       const timed = s.lines.filter(l => l.s != null).length;
       info.textContent = [s.artist, s.lines.length + ' 句', timed === s.lines.length && timed ? '時間都排好了' : '排好 ' + timed + ' 句',
-        s.audioName ? '音檔：' + s.audioName : '還沒有音檔'].filter(Boolean).join('・');
-      open.append(b, info);
+        s.audioName ? '音檔 ' + s.audioName : '還沒有音檔'].filter(Boolean).join('，');
+      const meter = document.createElement('span');
+      meter.className = 'meter';
+      meter.title = '排好時間的比例';
+      const fillBar = document.createElement('i');
+      fillBar.style.width = (s.lines.length ? timed / s.lines.length * 100 : 0) + '%';
+      meter.append(fillBar);
+      open.append(meter, b, info);
       open.onclick = () => openSong(s.id);
       const del = document.createElement('button');
       del.className = 'del';
@@ -141,7 +144,7 @@
         toast('已刪除「' + s.title + '」');
         renderLibrary();
       };
-      li.append(num, open, del);
+      li.append(open, del);
       return li;
     }));
   }
@@ -269,7 +272,6 @@
   const dur = () => (isFinite(au.duration) ? au.duration : 0);
   async function play() {
     if (!hasAudio) { toast('先在「歌詞與音檔」選一個音檔。'); return false; }
-    ensureAnalyser();
     try { await au.play(); return true; } catch (_) { toast('音檔沒辦法播放。'); return false; }
   }
 
@@ -541,7 +543,7 @@
     const c = $('waveAll'), { w, h, dpr } = sizeCanvas(c), g = c.getContext('2d'), D = dur();
     g.clearRect(0, 0, w, h);
     if (!D) return;
-    g.fillStyle = '#1f5a68';
+    g.fillStyle = '#c9c3e0';
     if (peaks) {
       const per = peaks.length / w;
       for (let x = 0; x < w; x++) {
@@ -551,9 +553,9 @@
         g.fillRect(x, (h - bh) / 2, 1, bh);
       }
     }
-    g.fillStyle = '#ff4fa8';
+    g.fillStyle = '#f2387c';
     for (const l of L()) if (l.s != null) g.fillRect(Math.round(l.s / D * w), 0, Math.max(1, dpr), h * 0.3);
-    g.fillStyle = '#fff';
+    g.fillStyle = '#221c47';
     g.fillRect(Math.round(au.currentTime / D * w), 0, 2 * dpr, h);
   }
   const ZOOM = 10; // 放大波形顯示幾秒
@@ -564,7 +566,7 @@
     if (!dur()) return;
     const [a, b] = zoomRange(), X = t => (t - a) / (b - a) * w;
     if (peaks) {
-      g.fillStyle = '#23707c';
+      g.fillStyle = '#c9c3e0';
       for (let x = 0; x < w; x++) {
         const t0 = a + x / w * (b - a), t1 = a + (x + 1) / w * (b - a);
         let m = 0;
@@ -577,21 +579,21 @@
     L().forEach((l, i) => {
       if (l.s != null && l.s >= a - 1 && l.s <= b) {
         const x = X(l.s);
-        g.fillStyle = i === drag.i && drag.k === 's' ? '#fff' : '#33e6d8';
+        g.fillStyle = i === drag.i && drag.k === 's' ? '#221c47' : '#f2387c';
         g.fillRect(x - dpr, 0, 2 * dpr, h);
         g.fillText(String(i + 1), x + 4 * dpr, 14 * dpr);
       }
       if (l.e != null && l.e >= a && l.e <= b) {
         const x = X(l.e);
-        g.fillStyle = i === drag.i && drag.k === 'e' ? '#fff' : '#ff4fa8';
+        g.fillStyle = i === drag.i && drag.k === 'e' ? '#221c47' : '#3d4bff';
         for (let y = 0; y < h; y += 8 * dpr) g.fillRect(x - dpr / 2, y, 1.5 * dpr, 4 * dpr);
         g.fillText(String(i + 1) + ' 完', x + 4 * dpr, h - 6 * dpr);
       }
     });
-    g.fillStyle = '#fff';
+    g.fillStyle = '#221c47';
     g.fillRect(X(au.currentTime) - dpr, 0, 2 * dpr, h);
     for (let s = Math.ceil(a); s <= b; s++) {
-      g.fillStyle = '#7f9ab8';
+      g.fillStyle = '#6e6890';
       g.fillRect(X(s), h - 4 * dpr, 1, 4 * dpr);
     }
   }
@@ -599,7 +601,7 @@
     const r = e.currentTarget.getBoundingClientRect();
     if (dur()) au.currentTime = (e.clientX - r.left) / r.width * dur();
   });
-  // 放大波形：拖動開始線（藍綠）或結束線（粉紅）微調，點空白處跳到那裡
+  // 放大波形：拖動開始線（粉紅）或結束線（藍色虛線）微調，點空白處跳到那裡
   const drag = { i: -1, k: null, range: null };
   $('waveZoom').addEventListener('pointerdown', e => {
     if (!dur()) return;
@@ -639,18 +641,33 @@
     for (const p of trackOrder()) {
       if (!l.texts[p]) continue;
       const tr = document.createElement('div');
-      tr.className = 'tr ' + (p === song.main ? 'main' : 'sub');
+      const main = p === song.main, latin = song.langs[p] === 'ro' || song.langs[p] === 'en';
+      tr.className = 'tr ' + (main ? 'main' : 'sub') + (latin ? ' latin' : '');
       tr.lang = { ja: 'ja', ro: 'ja-Latn', zh: 'zh-Hant', en: 'en', ko: 'ko' }[song.langs[p]] || '';
       const us = Ly.units(l.texts[p], song.langs[p]);
       tr._units = us;
       for (const u of us) {
         const s = document.createElement('span');
-        s.textContent = u.t;
-        if (u.w) s.className = 'u';
+        if (main && u.w) {
+          // 大字那行：每個音節做成一個音符方塊
+          s.className = 'nt';
+          const inner = document.createElement('span');
+          inner.textContent = u.t;
+          s.append(inner);
+        } else if (main && /^\s+$/.test(u.t)) {
+          s.className = 'gap';
+          s.textContent = ' ';
+        } else {
+          s.textContent = u.t;
+          if (u.w) s.className = 'u'; else if (main) s.className = 'pun';
+        }
         tr.append(s);
       }
       d.append(tr);
     }
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    d.append(bar);
     d.onclick = () => jumpTo(i);
     built.set(i, d);
     return d;
@@ -685,6 +702,7 @@
       el.className = 'ly ' + cls[k];
       if (k === 1 && focus !== -2 && f !== focus) { void el.offsetWidth; el.classList.add('enter'); }
       for (const tr of el.children) for (const s of tr.children) s.style.removeProperty('--p');
+      el.style.removeProperty('--pg');
       want.push(el);
     });
     box.replaceChildren(...want);
@@ -693,6 +711,7 @@
     const el = built.get(i);
     if (!el) return;
     for (const tr of el.children) {
+      if (!tr._units) continue;
       const f = Ly.fill(tr._units, prog), sp = tr.children;
       for (let k = 0; k < sp.length; k++) sp[k].style.setProperty('--p', f[k]);
     }
@@ -709,7 +728,11 @@
     if (f < 0) f = p >= 0 ? p : 0;
     if (force || f !== focus) { layoutStage(f); focus = f; }
     const l = L()[f];
-    setProgress(f, active && l.s != null ? (t - l.s) / (e - l.s) : (p === f && !active ? 1 : 0));
+    const prog = active && l.s != null ? (t - l.s) / (e - l.s) : (p === f && !active ? 1 : 0);
+    setProgress(f, prog);
+    // 下一句底下的線跟著這句的進度填滿，填滿時就換它開唱
+    const nx = built.get(f + 1);
+    if (nx) nx.style.setProperty('--pg', Math.min(1, Math.max(0, prog)));
     // 間奏倒數
     const cd = $('countdown');
     const left = !active && l && l.s != null && l.s > t ? (l.s - t) / (au.playbackRate || 1) : 0;
@@ -781,21 +804,6 @@
 
 
   // ---------- 練唱畫面的效果：鋼琴捲軸和頻譜 ----------
-  let actx = null, analyser = null, freq = null;
-  function ensureAnalyser() {
-    if (analyser) { if (actx.state === 'suspended') actx.resume(); return; }
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new Ctx();
-      const src = ctx.createMediaElementSource(au);
-      const an = ctx.createAnalyser();
-      an.fftSize = 256;
-      an.smoothingTimeConstant = 0.8;
-      src.connect(an);
-      an.connect(ctx.destination);
-      actx = ctx; analyser = an; freq = new Uint8Array(an.frequencyBinCount);
-    } catch (_) { analyser = null; }
-  }
   const ROLL_PAST = 2, ROLL_AHEAD = 7, ROWS = 7, BLACK = [1, 3, 6, 8, 10];
   // 每句在捲軸上的高度：由歌詞算出來的假音高，只是讓畫面像在編輯器裡的旋律
   function pitchRow(i) {
@@ -811,15 +819,16 @@
     g.clearRect(0, 0, w, h);
     for (let r = 0; r < ROWS; r++) {
       const y = r * rowH, black = BLACK.includes((ROWS - 1 - r + 4) % 12);
-      g.fillStyle = black ? 'rgba(10,17,32,.9)' : 'rgba(14,23,41,.9)';
+      g.fillStyle = black ? '#f1eff8' : '#ffffff';
       g.fillRect(keyW, y, w - keyW, rowH);
-      g.fillStyle = black ? '#1a2640' : '#d8eaf5';
-      g.fillRect(0, y + 1, black ? keyW * 0.62 : keyW - 3 * dpr, rowH - 2);
-      g.fillStyle = '#1b2b46';
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, y, keyW, rowH);
+      if (black) { g.fillStyle = '#221c47'; g.fillRect(0, y + 2 * dpr, keyW * 0.6, rowH - 4 * dpr); }
+      g.fillStyle = '#e4e1ef';
       g.fillRect(keyW, y + rowH - 1, w - keyW, 1);
     }
     for (let s = Math.ceil(a * 2) / 2; s <= b; s += 0.5) {
-      g.fillStyle = Number.isInteger(s / 2) ? 'rgba(51,230,216,.22)' : 'rgba(127,154,184,.10)';
+      g.fillStyle = Number.isInteger(s / 2) ? '#d3cfe4' : '#ebe9f3';
       g.fillRect(Math.round(X(s)), 0, 1, h);
     }
     g.font = '600 ' + Math.round(rowH * 0.58) + 'px "Yu Gothic UI","Microsoft JhengHei UI",sans-serif';
@@ -831,44 +840,57 @@
       const x0 = Math.max(keyW, X(l.s)), x1 = X(e), y = (ROWS - 1 - pitchRow(i)) * rowH + 2, bh = rowH - 4;
       if (x1 <= x0) return;
       const sung = t >= e ? 1 : t <= l.s ? 0 : (t - l.s) / (e - l.s), sx = X(l.s) + (X(e) - X(l.s)) * sung;
-      g.fillStyle = 'rgba(255,79,168,.28)';
+      g.fillStyle = '#f2387c';
       g.fillRect(x0, y, x1 - x0, bh);
-      if (sx > x0) { g.fillStyle = 'rgba(51,230,216,.85)'; g.fillRect(x0, y, Math.min(sx, x1) - x0, bh); }
-      g.strokeStyle = sung > 0 && sung < 1 ? '#33e6d8' : '#ff4fa8';
-      g.lineWidth = dpr;
-      g.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, bh - 1);
+      if (sx > x0) { g.fillStyle = '#221c47'; g.fillRect(x0, y, Math.min(sx, x1) - x0, bh); }
+      g.fillStyle = '#ffffff';
+      g.fillRect(x0, y, 2 * dpr, bh);
       g.save();
       g.beginPath(); g.rect(x0, y, x1 - x0, bh); g.clip();
-      g.fillStyle = sung >= 1 ? '#031417' : '#e8f7ff';
+      g.fillStyle = '#ffffff';
       g.fillText(l.texts[song.main] || l.texts.find(Boolean) || '', x0 + 5 * dpr, y + bh / 2);
       g.restore();
     });
     const px = X(t);
-    g.shadowColor = '#33e6d8'; g.shadowBlur = 10 * dpr;
-    g.fillStyle = '#ffffff';
+    g.fillStyle = '#3d4bff';
     g.fillRect(px - dpr, 0, 2 * dpr, h);
-    g.shadowBlur = 0;
   }
-  function drawSpectrum() {
-    const c = $('spectrum'), { w, h, dpr } = sizeCanvas(c), g = c.getContext('2d');
+  // 音量線：跟鋼琴捲軸同一條時間軸，唱過的部分是深靛藍，還沒到的是粉紅
+  function drawLane() {
+    const c = $('lane'), { w, h, dpr } = sizeCanvas(c), g = c.getContext('2d');
+    const keyW = 46 * dpr, t = au.currentTime, a = t - ROLL_PAST, b = t + ROLL_AHEAD;
     g.clearRect(0, 0, w, h);
-    const n = 48, gap = 3 * dpr, bw = (w - gap * (n - 1)) / n;
-    if (analyser && !au.paused) analyser.getByteFrequencyData(freq);
-    const grad = g.createLinearGradient(0, h, 0, 0);
-    grad.addColorStop(0, '#33e6d8'); grad.addColorStop(1, '#ff4fa8');
-    g.fillStyle = grad;
-    for (let k = 0; k < n; k++) {
-      const v = analyser && !au.paused ? freq[Math.floor(Math.pow(k / n, 1.7) * freq.length * 0.8)] / 255 : 0.04;
-      const bh = Math.max(2 * dpr, v * h);
-      g.fillRect(k * (bw + gap), h - bh, bw, bh);
-    }
+    g.fillStyle = '#f6f5fa';
+    g.fillRect(0, 0, keyW, h);
+    g.fillStyle = '#6e6890';
+    g.font = (11 * dpr) + 'px "Yu Gothic UI","Microsoft JhengHei UI",sans-serif';
+    g.textBaseline = 'middle';
+    g.fillText('音量', 9 * dpr, h / 2);
+    if (!peaks) return;
+    const px = keyW + ROLL_PAST / (b - a) * (w - keyW);
+    const level = x => {
+      const tt = a + (x - keyW) / (w - keyW) * (b - a), j = Math.floor(tt * PPS);
+      if (j < 0 || j >= peaks.length) return 0;
+      let m = 0;
+      for (let k = Math.max(0, j - 3); k <= Math.min(peaks.length - 1, j + 3); k++) m = Math.max(m, peaks[k]);
+      return m;
+    };
+    const path = (x0, x1) => {
+      g.beginPath();
+      g.moveTo(x0, h);
+      for (let x = x0; x <= x1; x += 2 * dpr) g.lineTo(x, h - 4 * dpr - level(x) * (h - 10 * dpr));
+      g.lineTo(x1, h);
+      g.closePath();
+    };
+    path(keyW, px); g.fillStyle = '#221c47'; g.fill();
+    path(px, w); g.fillStyle = '#ffe0eb'; g.fill();
+    g.strokeStyle = '#f2387c'; g.lineWidth = 1.5 * dpr;
+    g.beginPath();
+    for (let x = px; x <= w; x += 2 * dpr) { const y = h - 4 * dpr - level(x) * (h - 10 * dpr); x === px ? g.moveTo(x, y) : g.lineTo(x, y); }
+    g.stroke();
+    g.fillStyle = '#3d4bff';
+    g.fillRect(px - dpr, 0, 2 * dpr, h);
   }
-  function drawHud() {
-    $('recDot').classList.toggle('off', au.paused);
-    const n = L().length, f = Math.max(0, focus);
-    $('hudLine').textContent = 'Line ' + String(n ? f + 1 : 0).padStart(2, '0') + '/' + String(n).padStart(2, '0') + (au.playbackRate !== 1 ? ' // x' + au.playbackRate : '');
-  }
-
   // ---------- 每一格畫面更新 ----------
   function frame() {
     requestAnimationFrame(frame);
@@ -891,8 +913,7 @@
       if (document.activeElement !== $('seek')) $('seek').value = dur() ? Math.round(t / dur() * 1000) : 0;
       updateStage(false);
       drawRoll();
-      drawSpectrum();
-      drawHud();
+      drawLane();
     }
   }
   requestAnimationFrame(frame);
