@@ -83,8 +83,11 @@
     });
     if (s.show.length !== s.langs.length) s.show = s.langs.map(() => true);
     if (s.main >= s.langs.length) s.main = 0;
-    // 有日文就預設日文當大字，否則用第一行
-    if (!keepTimes) { const ja = s.langs.indexOf('ja'); s.main = ja >= 0 ? ja : 0; }
+    // 大字預設用羅馬拼音，沒有的話用日文，再沒有就用第一行
+    if (!keepTimes) {
+      const ro = s.langs.indexOf('ro'), ja = s.langs.indexOf('ja');
+      s.main = ro >= 0 ? ro : ja >= 0 ? ja : 0;
+    }
   }
 
   // ---------- 畫面切換 ----------

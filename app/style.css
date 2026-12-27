@@ -115,6 +115,7 @@ textarea#fLyrics { width: 100%; height: 340px; margin: 8px 0 12px; resize: verti
 .ly { display: grid; gap: 4px; cursor: pointer; transition: opacity .3s; }
 .ly .tr { overflow-wrap: anywhere; }
 .ly .tr.main { font: 700 calc(26px * var(--size))/1.3 "Yu Mincho", "Microsoft JhengHei UI", serif; }
+.ly .tr.main:is(:lang(ja-Latn), :lang(en)) { font-family: "Segoe UI", "Microsoft JhengHei UI", sans-serif; }
 .ly .tr.sub { font-size: calc(17px * var(--size)); color: #f0b9b4; }
 .ly.prev { opacity: .35; }
 .ly.cur .tr.main { font-size: calc(clamp(30px, 4.4vw, 60px) * var(--size)); }

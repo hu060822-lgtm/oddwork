@@ -188,7 +188,17 @@
         if (!part) continue;
         if (/^\s+$/.test(part)) { out.push({ t: part, w: 0 }); continue; }
         if (lang === 'ro' && /[a-z]/i.test(part)) {
-          for (const m of part.match(MORA)) out.push({ t: m, w: /[a-z-]/i.test(m) ? 1 : 0 });
+          // 合音：長音（ou、ei、aa…）、撥音 n、促音併進前一個音，例如 sou、hon、kat
+          let prev = null;
+          for (const m of part.match(MORA)) {
+            const w = /[a-z-]/i.test(m) ? 1 : 0, p = prev ? prev.t.slice(-1).toLowerCase() : '', v = m.toLowerCase();
+            const long = m === '-' || (/^[aiueo]$/.test(v) && (v === p || (p === 'o' && v === 'u') || (p === 'e' && v === 'i')));
+            const tail = /^[bcdfghjkmnprstvwz]$/.test(v) && /[aiueo-]/.test(p);
+            if (prev && !prev.end && (long || tail)) { prev.t += m; prev.w += w; if (tail) prev.end = true; continue; }
+            prev = { t: m, w };
+            out.push(prev);
+          }
+          out.forEach(u => delete u.end);
         } else {
           const v = (part.toLowerCase().match(/[aeiouy]+/g) || []).length;
           out.push({ t: part, w: /[a-z0-9\u00c0-\u024f]/i.test(part) ? Math.max(1, v - (/[^aeiou]e$/i.test(part) && v > 1 ? 1 : 0)) : 0 });

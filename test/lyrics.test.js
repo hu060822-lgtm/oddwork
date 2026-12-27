@@ -77,7 +77,9 @@ test('LRC round trip', () => {
 
 test('units and fill', () => {
   assert.deepEqual(L.units('きょう', 'ja').map(u => u.t), ['きょ', 'う']);
-  assert.deepEqual(L.units('utatte', 'ro').map(u => u.t), ['u', 'ta', 't', 'te']);
+  assert.deepEqual(L.units('utatte', 'ro').map(u => u.t), ['u', 'tat', 'te']);
+  assert.deepEqual(L.units('mou ichido', 'ro').filter(u => u.w).map(u => u.t), ['mou', 'i', 'chi', 'do']);
+  assert.deepEqual(L.units('hontou', 'ro').map(u => [u.t, u.w]), [['hon', 2], ['tou', 2]]);
   const us = L.units('ab cd', 'en');
   assert.equal(us.length, 3);
   const f = L.fill(L.units('一二三四', 'zh'), 0.5);
