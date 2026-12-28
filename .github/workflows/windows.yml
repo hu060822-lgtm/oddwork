@@ -53,16 +53,34 @@ jobs:
               .catch(e => { console.error(e); process.exit(1); });
           "
       - name: Build installer and portable exe
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            npx electron-builder --win --publish always
-          else
-            npx electron-builder --win --publish never
-          fi
+        run: npx electron-builder --win --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Read version
+        id: v
+        shell: bash
+        run: |
+          ls dist
+          test -f dist/latest.yml
+          test -f dist/win-unpacked/resources/app-update.yml
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      # 一次把安裝檔、免安裝版和 latest.yml（自動更新看的檔案）放進同一個 Release
+      - name: Publish release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: 練唱機 ${{ steps.v.outputs.version }}
+          make_latest: true
+          files: |
+            dist/SingAlong-Setup-*.exe
+            dist/SingAlong-Setup-*.exe.blockmap
+            dist/SingAlong-Portable-*.exe
+            dist/latest.yml
+          body: |
+            第一次安裝請下載 `SingAlong-Setup-${{ steps.v.outputs.version }}.exe`。裝好之後，之後的新版會自動更新。
+            `SingAlong-Portable` 是免安裝版，不會自動更新。
+            Windows 第一次開可能顯示「Windows 已保護您的電腦」，按「其他資訊」→「仍要執行」即可（程式沒有付費簽章）。
       - uses: actions/upload-artifact@v4
         with:
           name: SingAlong-windows
