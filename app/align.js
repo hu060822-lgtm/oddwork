@@ -110,13 +110,15 @@
       return {
         s: Math.max(0, f.t - f.k * rate),
         e: l.e + (n - 1 - l.k) * rate,
-        conf: f.k > n * 0.4 ? Math.min(conf, 0.3) : conf
+        conf: f.k > n * 0.4 ? Math.min(conf, 0.3) : conf,
+        // 句子裡每個對到的字：唱到這個時間時，這句唱完了幾成（跑字用）
+        pts: h.flatMap(x => [[x.t, x.k / n], [x.e, (x.k + 1) / n]])
       };
     });
 
     // Whisper 標的字時間通常比實際開口晚約 0.3 秒，句首往前修正
     const lead = opts.lead == null ? 0.3 : opts.lead;
-    for (const o of out) if (o.s != null) o.s = Math.max(0, o.s - lead);
+    for (const o of out) if (o.s != null) { o.s = Math.max(0, o.s - lead); if (o.pts) o.pts = o.pts.map(([t, f]) => [t - lead, f]); }
 
     // 沒對到的句子：用前後有時間的句子依字數內插
     const dur = opts.duration || (asr.length ? asr[asr.length - 1].e + 2 : 0);
@@ -143,10 +145,39 @@
       if (out[i].e <= out[i].s) out[i].e = out[i].s + 0.5;
     }
     for (let i = 0; i < out.length - 1; i++) if (out[i].e > out[i + 1].s) out[i].e = out[i + 1].s;
-    return out.map(x => ({ s: round(x.s), e: round(x.e), conf: Math.round(x.conf * 100) / 100, guessed: !!x.guessed }));
+    return out.map(x => ({ s: round(x.s), e: round(x.e), conf: Math.round(x.conf * 100) / 100, guessed: !!x.guessed, w: warp(x) }));
   }
 
   const round = t => Math.round(t * 100) / 100;
+
+  // 跑字曲線：[[時間, 唱完幾成], …]，從 (開始, 0) 到 (結束, 1)，時間和進度都只往前
+  function warp(x) {
+    if (!x.pts || x.pts.length < 2 || x.guessed) return null;
+    const out = [[x.s, 0]];
+    for (const [t, f] of x.pts) {
+      const last = out[out.length - 1];
+      if (t > last[0] + 0.02 && t < x.e - 0.02 && f >= last[1]) out.push([t, Math.min(f, 1)]);
+    }
+    out.push([x.e, 1]);
+    return out.length > 2 ? out.map(([t, f]) => [round(t), Math.round(f * 1000) / 1000]) : null;
+  }
+
+  // 依跑字曲線算某個時間點唱完幾成；沒有曲線就平均分配
+  function progress(line, t) {
+    const s = line.s, e = line.e;
+    if (s == null || e == null || e <= s) return 0;
+    if (t <= s) return 0;
+    if (t >= e) return 1;
+    const w = line.w;
+    if (!w || w.length < 2 || w[0][0] !== s || w[w.length - 1][0] !== e) return (t - s) / (e - s);
+    for (let i = 1; i < w.length; i++) {
+      if (t <= w[i][0]) {
+        const [t0, f0] = w[i - 1], [t1, f1] = w[i];
+        return f0 + (f1 - f0) * (t - t0) / Math.max(1e-6, t1 - t0);
+      }
+    }
+    return 1;
+  }
 
   // 最長非遞減子序列，回傳索引
   function lis(a) {
@@ -162,7 +193,7 @@
     return out.reverse();
   }
 
-  const api = { align, norm };
+  const api = { align, norm, progress };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Align = api;
 })(typeof window !== 'undefined' ? window : globalThis);

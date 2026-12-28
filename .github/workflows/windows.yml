@@ -29,8 +29,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Build installer and portable exe
-        run: npx electron-builder --win --publish never
+      # 推到 main 時：版本號自動變成 1.1.<第幾次建置>，打包後發佈到 GitHub Releases，
+      # 裝好的練唱機會從那裡自動更新。PR 只打包不發佈。
+      - name: Set release version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          base=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          npm version "$base.${{ github.run_number }}" --no-git-tag-version
+      - name: Package (folder only) for the check
+        run: npx electron-builder --win --dir --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - name: Check the packaged AI modules load on Windows
@@ -44,23 +52,19 @@ jobs:
               .then(r => { console.log('romaji:', r[0]); if (!/asa no eki/.test(r[0])) process.exit(1); })
               .catch(e => { console.error(e); process.exit(1); });
           "
+      - name: Build installer and portable exe
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            npx electron-builder --win --publish always
+          else
+            npx electron-builder --win --publish never
+          fi
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
           name: SingAlong-windows
           path: dist/*.exe
           if-no-files-found: error
-      - name: Read version
-        id: v
-        shell: bash
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Publish release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.v.outputs.version }}-build${{ github.run_number }}
-          name: 練唱機 ${{ steps.v.outputs.version }}（第 ${{ github.run_number }} 版）
-          make_latest: true
-          files: dist/*.exe
-          body: |
-            下載 `SingAlong-Setup-*.exe` 安裝，或下載 `SingAlong-Portable-*.exe` 不用安裝直接開。
-            Windows 第一次開可能跳出「Windows 已保護您的電腦」，按「其他資訊」→「仍要執行」即可（程式沒有付費簽章）。

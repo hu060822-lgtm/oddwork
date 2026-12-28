@@ -17,6 +17,7 @@
     <button data-view="sing">練唱</button>
   </nav>
 </header>
+<div id="updateBar" class="update-bar" role="status" hidden><span id="updateText"></span><button id="updateBtn" class="primary" hidden>重新開啟並更新</button></div>
 
 <main>
   <!-- 歌單 -->
@@ -35,6 +36,7 @@
         <p>按「新增歌曲」，貼上歌詞、選一個音檔，再跟著音樂按空白鍵排好每句的時間，就能像卡拉 OK 一樣練唱。</p>
         <p>也可以直接把 .lrc、.txt 歌詞檔或音檔拖進這個視窗。</p>
       </div>
+      <p id="appVersion" class="muted app-version"></p>
     </div>
   </section>
 
@@ -77,6 +79,10 @@
         </div>
       </div>
       <div class="col">
+        <div id="nextStep" class="card next-step" hidden>
+          <p id="nextText"></p>
+          <button id="nextBtn" class="primary"></button>
+        </div>
         <div class="card">
           <h2>預覽</h2>
           <p id="previewNote" class="muted"></p>
@@ -124,6 +130,7 @@
           </label>
           <button id="aiStop" hidden>停止</button>
           <button id="aiUndo" hidden>還原成 AI 對之前</button>
+          <button id="aiGoSing" class="primary" hidden>去練唱</button>
         </div>
         <div id="aiBar" class="ai-bar" hidden><i></i></div>
         <p id="aiNote" class="muted">AI 會聽整首歌，把每句歌詞對到它聽到的位置。三、四分鐘的歌大約要兩、三分鐘。對完再聽一次，粉紅色標記的句子比較沒把握，請特別檢查。</p>
@@ -202,6 +209,7 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="lyrics.js"></script>
+<script src="align.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

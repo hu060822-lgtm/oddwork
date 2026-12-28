@@ -31,3 +31,15 @@ test('uses a reading function so kanji and kana match', () => {
   const r = align(['怪獣になりたい'], [{ text: 'かいじゅうになりたい', timestamp: [3, 5] }], { reading: read, duration: 10, lead: 0 });
   assert.ok(r[0].conf > 0.9 && Math.abs(r[0].s - 3) < 0.2);
 });
+
+test('word timings make a warp curve for highlighting', () => {
+  const { progress } = require('../app/align.js');
+  const lines = ['あいうえおかきくけこ'];
+  const chunks = [{ text: 'あいうえお', timestamp: [1, 2] }, { text: 'かきくけこ', timestamp: [6, 7] }];
+  const r = align(lines, chunks, { duration: 10, lead: 0 });
+  assert.ok(r[0].w && r[0].w.length > 2);
+  const line = { s: r[0].s, e: r[0].e, w: r[0].w };
+  // 前半五個字在 1～2 秒唱完，所以 3 秒時應該已經過半，平均分配的話只有三成左右
+  assert.ok(progress(line, 3) >= 0.45, String(progress(line, 3)));
+  assert.equal(progress({ s: 0, e: 10 }, 5), 0.5);
+});

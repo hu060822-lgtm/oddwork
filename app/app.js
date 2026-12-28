@@ -265,7 +265,7 @@
     save(true);
     try { await putAudio(song.id, file); } catch (_) { toast('音檔太大或磁碟空間不夠，沒辦法記住它，下次要重新選。'); }
     toast('已載入音檔「' + file.name + '」');
-    if (view === 'edit') renderEdit();
+    if (view === 'edit') { renderAudioInfo(); renderNext(); }
   }
   au.addEventListener('error', () => { if (hasAudio) toast('這個音檔打不開，請換成 MP3、M4A 或 WAV 再試。'); });
   au.addEventListener('loadedmetadata', () => { if (view === 'edit') renderAudioInfo(); });
@@ -290,6 +290,7 @@
     renderAudioInfo();
     draft = null;
     renderPreview();
+    renderNext();
     $('makeRomaji').hidden = !window.singalong || song.langs.indexOf('ja') < 0;
     $('makeRomaji').textContent = song.langs.indexOf('ro') >= 0 ? '用日文重新產生羅馬拼音' : '從日文自動產生羅馬拼音';
   }
@@ -330,6 +331,24 @@
       return li;
     }));
   }
+  // 「下一步」提示：缺什麼就說什麼，都好了就一鍵往下走
+  function renderNext() {
+    if (!song) return;
+    const box = $('nextStep'), timed = song.lines.some(l => l.s != null);
+    let text = '', label = '', go = null;
+    if (!song.lines.length && !hasAudio) { text = '先貼上歌詞（或開啟歌詞檔），再選一個音檔。'; }
+    else if (!song.lines.length) { text = '音檔好了。接著貼上歌詞，按「套用歌詞」。'; }
+    else if (!hasAudio) { label = '選擇音檔'; text = '歌詞好了。接著選這首歌的音檔。'; go = () => $('fileAudio').click(); }
+    else if (!timed) {
+      if (window.singalong) { label = '讓 AI 自動對時間'; text = '歌詞和音檔都好了。'; go = () => { show('time'); aiRun(); }; }
+      else { label = '去排時間'; text = '歌詞和音檔都好了。'; go = () => show('time'); }
+    } else { label = '去練唱'; text = '時間排好了。'; go = () => show('sing'); }
+    box.hidden = !text;
+    $('nextText').textContent = text;
+    $('nextBtn').hidden = !go;
+    $('nextBtn').textContent = label;
+    $('nextBtn').onclick = go;
+  }
   let previewTimer = 0;
   $('fLyrics').oninput = () => {
     clearTimeout(previewTimer);
@@ -353,6 +372,7 @@
     draft = null;
     $('applyNote').textContent = '';
     renderPreview();
+    renderNext();
     let msg = '已套用，共 ' + song.lines.length + ' 句。';
     if (hadTimes && before !== song.lines.length) msg += '句數從 ' + before + ' 變成 ' + song.lines.length + '，原本的時間照順序保留，請到「排時間」檢查。';
     toast(msg);
@@ -430,7 +450,7 @@
       clr.className = 'clr';
       clr.textContent = '清除';
       clr.title = '清除這句的時間';
-      clr.onclick = ev => { ev.stopPropagation(); l.s = null; l.e = null; l.check = false; save(); renderTime(); };
+      clr.onclick = ev => { ev.stopPropagation(); l.s = null; l.e = null; l.check = false; l.w = null; save(); renderTime(); };
       li.append(num, txt, tm('s'), tm('e'), clr);
       if (l.check) { li.classList.add('check'); li.title = 'AI 對這句比較沒把握，請聽一次確認'; }
       li.onclick = () => {
@@ -477,6 +497,7 @@
     if (prev && prev.e != null && prev.e > t) prev.e = null;
     l.s = t;
     l.check = false;
+    l.w = null;
     if (l.e != null && l.e <= t) l.e = null;
     tapIdx++;
     save();
@@ -490,6 +511,7 @@
     if (t <= l.s) return toast('結尾要在開始之後。');
     history.push({ i, s: l.s, e: l.e, end: true, pe: null });
     l.e = t;
+    l.w = null;
     save();
     renderTime();
   }
@@ -517,6 +539,7 @@
     if (k === 'e' && v <= l.s) return toast('結束要在開始之後。');
     l[k] = v;
     l.check = false;
+    l.w = null;
     save();
     renderTime();
   }
@@ -524,6 +547,7 @@
     for (const l of L()) {
       if (l.s != null) l.s = Math.max(0, Math.round((l.s + d) * 100) / 100);
       if (l.e != null) l.e = Math.max(0, Math.round((l.e + d) * 100) / 100);
+      if (l.w) l.w = l.w.map(([t, f]) => [Math.round((t + d) * 100) / 100, f]);
     }
     save();
     renderTime();
@@ -629,7 +653,7 @@
     if (drag.k === 'e') t = Math.max(t, l.s + 0.05);
     l[drag.k] = Math.round(t * 100) / 100;
   });
-  const endDrag = () => { if (drag.i >= 0) { L()[drag.i].check = false; drag.i = -1; save(); renderTime(); } };
+  const endDrag = () => { if (drag.i >= 0) { L()[drag.i].check = false; L()[drag.i].w = null; drag.i = -1; save(); renderTime(); } };
   $('waveZoom').addEventListener('pointerup', endDrag);
   $('waveZoom').addEventListener('pointercancel', endDrag);
 
@@ -669,6 +693,7 @@
     $('aiRun').disabled = !ok || aiBusy || !hasAudio || !L().length;
     $('aiModel').disabled = aiBusy;
     $('aiStop').hidden = !aiBusy;
+    if (aiBusy || !L().some(l => l.s != null)) $('aiGoSing').hidden = true;
     $('aiUndo').hidden = aiBusy || !aiBefore;
     if (!ok) $('aiNote').textContent = 'AI 自動對時間只能在 Windows 版的練唱機裡用。';
     else if (!aiBusy && (!hasAudio || !L().length)) $('aiNote').textContent = '先在「歌詞與音檔」選好音檔、套用歌詞，AI 才能幫你對時間。';
@@ -698,17 +723,18 @@
         job = { audio: a.data.buffer, model, language: ASR_LANG[lang], lines, lang, duration: a.duration };
       }
       const res = await bridge.aiTime(job);
-      aiBefore = L().map(l => ({ s: l.s, e: l.e, check: l.check }));
+      aiBefore = L().map(l => ({ s: l.s, e: l.e, check: l.check, w: l.w || null }));
       song.asr = { model, lang: ASR_LANG[lang], chunks: res.chunks };
       let unsure = 0;
       res.times.forEach((t, i) => {
         const l = L()[i];
-        l.s = t.s; l.e = t.e;
+        l.s = t.s; l.e = t.e; l.w = t.w || null;
         l.check = t.guessed || t.conf < 0.35;
         if (l.check) unsure++;
       });
       tapIdx = L().length;
       save(true);
+      $('aiGoSing').hidden = false;
       aiShow(unsure ? 'AI 對好了。' + unsure + ' 句比較沒把握，標成粉紅色「請確認」，聽一次再微調。' : 'AI 對好了，每句都有對到。建議還是從頭聽一次。', 1);
       toast('AI 對好了 ' + L().length + ' 句' + (unsure ? '，' + unsure + ' 句請確認' : ''));
     } catch (err) {
@@ -723,6 +749,7 @@
     }
   }
   $('aiRun').onclick = aiRun;
+  $('aiGoSing').onclick = () => show('sing');
   $('aiStop').onclick = () => bridge && bridge.aiCancel();
   $('aiUndo').onclick = () => {
     if (!aiBefore) return;
@@ -837,6 +864,12 @@
     const box = $('lines'), want = [];
     const idx = [f - 1, f, f + 1, f + 2], cls = ['prev', 'cur', 'next', 'next2'];
     idx.forEach((i, k) => {
+      if (k === 0 && i < 0) {
+        // 第一句前面沒有上一句：放一個看不見的佔位，讓目前這句一樣待在同一個高度
+        if (!layoutStage.ghost) { const g = document.createElement('div'); g.className = 'ly prev ghost'; g.innerHTML = '<div class="tr main">　</div>'; layoutStage.ghost = g; }
+        want.push(layoutStage.ghost);
+        return;
+      }
       if (i < 0 || i >= L().length) return;
       const el = lineEl(i);
       el.className = 'ly ' + cls[k];
@@ -868,7 +901,8 @@
     if (f < 0) f = p >= 0 ? p : 0;
     if (force || f !== focus) { layoutStage(f); focus = f; }
     const l = L()[f];
-    const prog = active && l.s != null ? (t - l.s) / (e - l.s) : (p === f && !active ? 1 : 0);
+    // 有 AI 抓到的逐字時間就照它跑字，否則把時間平均分給每個字
+    const prog = active && l.s != null ? (l.w && l.e != null ? Align.progress(l, t) : (t - l.s) / (e - l.s)) : (p === f && !active ? 1 : 0);
     setProgress(f, prog);
     // 下一句底下的線跟著這句的進度填滿，填滿時就換它開唱
     const nx = built.get(f + 1);
@@ -1124,6 +1158,21 @@
 
   addEventListener('beforeunload', () => save(true));
   addEventListener('resize', () => { if (view === 'sing') updateStage(true); });
+
+  // ---------- 自動更新 ----------
+  if (bridge && bridge.onUpdate) {
+    const showUpdate = m => {
+      if (!m) return;
+      const bar = $('updateBar');
+      if (m.state === 'downloading') { bar.hidden = false; $('updateText').textContent = '正在下載新版 ' + (m.version || '') + (m.percent ? '（' + Math.round(m.percent) + '%）' : '') + '，下載好會提醒你。'; $('updateBtn').hidden = true; }
+      else if (m.state === 'ready') { bar.hidden = false; $('updateText').textContent = '新版 ' + m.version + ' 下載好了。關掉程式時會自動更新，也可以現在就更新。'; $('updateBtn').hidden = false; }
+      else if (m.state === 'portable') { bar.hidden = false; $('updateText').textContent = '有新版 ' + m.version + '。免安裝版沒辦法自動更新，改用安裝版（SingAlong-Setup）之後就會自動更新。'; $('updateBtn').hidden = true; }
+    };
+    bridge.onUpdate(showUpdate);
+    bridge.updateState().then(showUpdate).catch(() => {});
+    $('updateBtn').onclick = () => { save(true); bridge.installUpdate(); };
+    bridge.version().then(v => { $('appVersion').textContent = '練唱機 ' + v; }).catch(() => {});
+  }
 
   // 測試用
   window.__app = { get song() { return song; }, show, openSong, get view() { return view; } };

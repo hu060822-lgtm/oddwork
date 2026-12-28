@@ -1,7 +1,7 @@
 {
   "name": "singalong",
   "productName": "SingAlong",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "練唱機：匯入歌詞（中日羅英）和音檔，自己排時間，像卡拉 OK 一樣練唱",
   "main": "main.js",
   "license": "MIT",
@@ -54,7 +54,15 @@
     "portable": {
       "artifactName": "SingAlong-Portable-${version}.exe"
     },
-    "asar": false
+    "asar": false,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "hu060822-lgtm",
+        "repo": "oddwork",
+        "releaseType": "release"
+      }
+    ]
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -62,6 +70,7 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
+    "electron-updater": "^6.8.11",
     "kuromoji": "^0.1.2"
   }
 }

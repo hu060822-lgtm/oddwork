@@ -60,6 +60,10 @@ h2 { font: 700 17px/1.3 var(--cjk); margin: 0; }
 .tabs button:hover { color: var(--ink); }
 .tabs button[aria-current="page"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--note); }
 
+.update-bar { display: flex; align-items: center; gap: 14px; padding: 8px 20px; background: var(--ink); color: #fff; font-family: var(--cjk); }
+.update-bar button { min-height: 30px; padding: 2px 12px; }
+.app-version { margin-top: 40px; font-size: 13px; }
+
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .view { flex: 1; min-height: 0; overflow: auto; }
 
@@ -89,6 +93,10 @@ textarea#fLyrics { width: 100%; height: 340px; margin: 8px 0 12px; resize: verti
 .preview li div:first-child { font-size: 16px; }
 .preview li div + div { color: var(--muted); font-size: 13px; }
 .preview li .missing { color: var(--note); }
+
+/* 下一步提示 */
+.next-step { display: flex; align-items: center; gap: 16px; justify-content: space-between; border-left: 4px solid var(--note); }
+.next-step p { margin: 0; font-family: var(--cjk); }
 
 /* AI 自動對時間 */
 .ai-box { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; margin-bottom: 14px; }
@@ -134,14 +142,17 @@ textarea#fLyrics { width: 100%; height: 340px; margin: 8px 0 12px; resize: verti
 .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--surface); }
 .roll { display: block; width: 100%; height: 128px; flex: none; border-bottom: 1px solid var(--rule); }
 .lane { display: block; width: 100%; height: 56px; flex: none; border-top: 1px solid var(--rule); }
-.lyric-area { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; background: var(--paper); }
-.lines { width: 100%; max-width: 1360px; margin: 0 auto; padding: 0 56px; display: flex; flex-direction: column; gap: calc(18px * var(--size)); }
+.lyric-area { position: relative; flex: 1; min-height: 0; display: flex; align-items: flex-start; overflow: hidden; background: var(--paper); }
+.lines { width: 100%; max-width: 1360px; margin: 0 auto; padding: clamp(14px, 4vh, 40px) 56px 0; display: flex; flex-direction: column; gap: calc(18px * var(--size)); }
 .ly { display: grid; gap: 4px; cursor: pointer; }
 .ly .tr { overflow-wrap: anywhere; font-family: var(--cjk); }
 .ly .tr.latin { font-family: var(--latin); }
 .ly .tr.main { font-weight: 700; font-size: calc(22px * var(--size)); line-height: 1.3; }
 .ly .tr.sub { font-size: calc(15px * var(--size)); color: var(--muted); }
 .ly.prev { opacity: .4; }
+/* 上一句只佔固定一行高，目前這句的位置就不會因為上一句長短而跳動 */
+.ly.prev .tr.main { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 1.3em; }
+.ly.ghost { visibility: hidden; }
 .ly.prev .tr.sub { display: none; }
 .ly.next .tr.main { font-size: calc(28px * var(--size)); }
 .ly .bar { display: none; }
