@@ -35,12 +35,6 @@
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
         }
       ],
       "icon": "build/icon.png"
@@ -50,9 +44,6 @@
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "練唱機",
       "artifactName": "SingAlong-Setup-${version}.exe"
-    },
-    "portable": {
-      "artifactName": "SingAlong-Portable-${version}.exe"
     },
     "asar": false,
     "publish": [

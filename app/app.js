@@ -1166,7 +1166,6 @@
       const bar = $('updateBar');
       if (m.state === 'downloading') { bar.hidden = false; $('updateText').textContent = '正在下載新版 ' + (m.version || '') + (m.percent ? '（' + Math.round(m.percent) + '%）' : '') + '，下載好會提醒你。'; $('updateBtn').hidden = true; }
       else if (m.state === 'ready') { bar.hidden = false; $('updateText').textContent = '新版 ' + m.version + ' 下載好了。關掉程式時會自動更新，也可以現在就更新。'; $('updateBtn').hidden = false; }
-      else if (m.state === 'portable') { bar.hidden = false; $('updateText').textContent = '有新版 ' + m.version + '。免安裝版沒辦法自動更新，改用安裝版（SingAlong-Setup）之後就會自動更新。'; $('updateBtn').hidden = true; }
     };
     bridge.onUpdate(showUpdate);
     bridge.updateState().then(showUpdate).catch(() => {});

@@ -52,7 +52,7 @@ jobs:
               .then(r => { console.log('romaji:', r[0]); if (!/asa no eki/.test(r[0])) process.exit(1); })
               .catch(e => { console.error(e); process.exit(1); });
           "
-      - name: Build installer and portable exe
+      - name: Build installer
         run: npx electron-builder --win --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -75,14 +75,12 @@ jobs:
           files: |
             dist/SingAlong-Setup-*.exe
             dist/SingAlong-Setup-*.exe.blockmap
-            dist/SingAlong-Portable-*.exe
             dist/latest.yml
           body: |
-            第一次安裝請下載 `SingAlong-Setup-${{ steps.v.outputs.version }}.exe`。裝好之後，之後的新版會自動更新。
-            `SingAlong-Portable` 是免安裝版，不會自動更新。
+            下載 `SingAlong-Setup-${{ steps.v.outputs.version }}.exe` 安裝。裝好之後，新版會自動更新。
             Windows 第一次開可能顯示「Windows 已保護您的電腦」，按「其他資訊」→「仍要執行」即可（程式沒有付費簽章）。
       - uses: actions/upload-artifact@v4
         with:
           name: SingAlong-windows
-          path: dist/*.exe
+          path: dist/SingAlong-Setup-*.exe
           if-no-files-found: error
