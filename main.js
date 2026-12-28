@@ -79,8 +79,7 @@ app.on('second-instance', () => {
 });
 
 // ---------- 自動更新 ----------
-// 安裝版每次開啟（之後每 6 小時）會到 GitHub Releases 檢查新版，有就在背景下載，關掉程式時安裝。
-// 免安裝版沒辦法自己更新，只會提醒有新版。
+// 每次開啟（之後每 6 小時）會到 GitHub Releases 檢查新版，有就在背景下載，關掉程式時安裝。
 let updateState = null;
 function sendUpdate(m) {
   updateState = m;
@@ -90,17 +89,16 @@ function setupUpdates() {
   if (!app.isPackaged) return;
   let autoUpdater;
   try { autoUpdater = require('electron-updater').autoUpdater; } catch (_) { return; }
-  const portable = !!process.env.PORTABLE_EXECUTABLE_DIR;
-  autoUpdater.autoDownload = !portable;
+  autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('update-available', i => sendUpdate(portable ? { state: 'portable', version: i.version } : { state: 'downloading', version: i.version, percent: 0 }));
+  autoUpdater.on('update-available', i => sendUpdate({ state: 'downloading', version: i.version, percent: 0 }));
   autoUpdater.on('download-progress', p => sendUpdate(Object.assign({}, updateState, { state: 'downloading', percent: p.percent })));
   autoUpdater.on('update-downloaded', i => sendUpdate({ state: 'ready', version: i.version }));
   autoUpdater.on('error', () => { /* 沒網路或 GitHub 連不上時，下次再試 */ });
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   check();
   setInterval(check, 6 * 3600 * 1000);
-  ipcMain.handle('update:install', () => { if (!portable) autoUpdater.quitAndInstall(); });
+  ipcMain.handle('update:install', () => autoUpdater.quitAndInstall());
 }
 ipcMain.handle('update:state', () => updateState);
 ipcMain.handle('app:version', () => app.getVersion());

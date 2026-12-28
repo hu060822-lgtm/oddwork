@@ -6,8 +6,7 @@ Windows 上的練唱程式：匯入歌詞（中文、日文、羅馬拼音、英
 
 到 [Releases](../../releases/latest) 下載：
 
-- `SingAlong-Setup-x.y.z.exe`：安裝版，會建立「練唱機」捷徑。
-- `SingAlong-Portable-x.y.z.exe`：免安裝，點兩下就能開。
+- `SingAlong-Setup-x.y.z.exe`：安裝檔，會建立「練唱機」捷徑。裝好之後，新版會自動下載，關掉程式時更新。
 
 程式沒有付費的程式碼簽章，第一次開啟時 Windows 可能顯示「Windows 已保護您的電腦」，按「其他資訊」再按「仍要執行」即可。
 
