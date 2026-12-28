@@ -1,0 +1,70 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test test/*.test.js
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # 推到 main 時：版本號自動變成 1.1.<第幾次建置>，打包後發佈到 GitHub Releases，
+      # 裝好的練唱機會從那裡自動更新。PR 只打包不發佈。
+      - name: Set release version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          base=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          npm version "$base.${{ github.run_number }}" --no-git-tag-version
+      - name: Package (folder only) for the check
+        run: npx electron-builder --win --dir --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Check the packaged AI modules load on Windows
+        shell: bash
+        env:
+          ELECTRON_RUN_AS_NODE: "1"
+        run: |
+          cd dist/win-unpacked/resources/app
+          ../../SingAlong.exe -e "
+            import('@huggingface/transformers').then(() => require('./ai/japanese.js').romajiLines(['朝の駅で　君を待つ']))
+              .then(r => { console.log('romaji:', r[0]); if (!/asa no eki/.test(r[0])) process.exit(1); })
+              .catch(e => { console.error(e); process.exit(1); });
+          "
+      - name: Build installer and portable exe
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            npx electron-builder --win --publish always
+          else
+            npx electron-builder --win --publish never
+          fi
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SingAlong-windows
+          path: dist/*.exe
+          if-no-files-found: error

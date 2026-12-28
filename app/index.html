@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>練唱機</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <button id="home" class="brand" title="回到歌單"><svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><rect x="0" y="12" width="9" height="6" rx="1.5" fill="#221c47"/><rect x="8" y="6" width="11" height="6" rx="1.5" fill="#f2387c"/><rect x="17" y="0" width="9" height="6" rx="1.5" fill="#ffe0eb" stroke="#f2387c" stroke-width="1"/></svg>練唱機</button>
+  <span id="songName" class="song-name"></span>
+  <nav id="tabs" class="tabs" hidden>
+    <button data-view="edit">歌詞與音檔</button>
+    <button data-view="time">排時間</button>
+    <button data-view="sing">練唱</button>
+  </nav>
+</header>
+<div id="updateBar" class="update-bar" role="status" hidden><span id="updateText"></span><button id="updateBtn" class="primary" hidden>重新開啟並更新</button></div>
+
+<main>
+  <!-- 歌單 -->
+  <section id="v-library" class="view">
+    <div class="wrap">
+      <div class="row between">
+        <h1>我的歌</h1>
+        <div class="row">
+          <button id="newSong" class="primary">新增歌曲</button>
+          <button id="importSong">匯入歌詞或歌曲檔</button>
+        </div>
+      </div>
+      <ul id="songList" class="song-list"></ul>
+      <div id="emptyLib" class="empty" hidden>
+        <p class="big">還沒有歌。</p>
+        <p>按「新增歌曲」，貼上歌詞、選一個音檔，再跟著音樂按空白鍵排好每句的時間，就能像卡拉 OK 一樣練唱。</p>
+        <p>也可以直接把 .lrc、.txt 歌詞檔或音檔拖進這個視窗。</p>
+      </div>
+      <p id="appVersion" class="muted app-version"></p>
+    </div>
+  </section>
+
+  <!-- 歌詞與音檔 -->
+  <section id="v-edit" class="view" hidden>
+    <div class="wrap edit-grid">
+      <div class="col">
+        <div class="row">
+          <label class="field">歌名<input id="fTitle" type="text" placeholder="例如：夜に駆ける"></label>
+          <label class="field">歌手<input id="fArtist" type="text" placeholder="可以不填"></label>
+        </div>
+        <div class="card">
+          <div class="row between">
+            <h2>音檔</h2>
+            <button id="pickAudio">選擇音檔</button>
+          </div>
+          <p id="audioInfo" class="muted">還沒有音檔。MP3、M4A、WAV、OGG、FLAC 都可以，也可以拖進視窗。</p>
+        </div>
+        <div class="card">
+          <div class="row between">
+            <h2>歌詞</h2>
+            <button id="pickLyrics">開啟歌詞檔</button>
+          </div>
+          <p class="muted">每一句可以有好幾行，例如日文、羅馬拼音、中文各一行，句子之間空一行最清楚。也能直接貼 LRC，時間會一起帶進來。</p>
+          <textarea id="fLyrics" spellcheck="false" placeholder="朝の駅で　君を待つ&#10;asa no eki de kimi wo matsu&#10;在早晨的車站　等著你&#10;&#10;風が少し　冷たいね&#10;kaze ga sukoshi tsumetai ne&#10;風有一點　冷呢"></textarea>
+          <div class="row">
+            <label class="field inline">每句幾行
+              <select id="fPerLine">
+                <option value="auto">自動判斷</option>
+                <option value="1">1 行</option>
+                <option value="2">2 行</option>
+                <option value="3">3 行</option>
+                <option value="4">4 行</option>
+              </select>
+            </label>
+            <button id="applyLyrics" class="primary">套用歌詞</button>
+            <button id="makeRomaji" hidden>從日文自動產生羅馬拼音</button>
+            <span id="applyNote" class="muted"></span>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div id="nextStep" class="card next-step" hidden>
+          <p id="nextText"></p>
+          <button id="nextBtn" class="primary"></button>
+        </div>
+        <div class="card">
+          <h2>預覽</h2>
+          <p id="previewNote" class="muted"></p>
+          <div id="trackHeads" class="track-heads"></div>
+          <ol id="preview" class="preview"></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 排時間 -->
+  <section id="v-time" class="view" hidden>
+    <div class="wrap">
+      <div class="transport">
+        <button id="tPlay" class="primary wide">播放</button>
+        <span id="tClock" class="clock">0:00.0 / 0:00</span>
+        <label class="field inline">速度
+          <select id="tRate">
+            <option value="0.5">0.5×</option>
+            <option value="0.75">0.75×</option>
+            <option value="1" selected>1×</option>
+          </select>
+        </label>
+        <label class="field inline" title="按鍵通常比實際開唱晚一點，這裡設定自動往前修正多少秒">按鍵修正
+          <select id="tReact">
+            <option value="0">0 秒</option>
+            <option value="0.1">0.1 秒</option>
+            <option value="0.15">0.15 秒</option>
+            <option value="0.2">0.2 秒</option>
+            <option value="0.3">0.3 秒</option>
+          </select>
+        </label>
+        <span class="spacer"></span>
+        <button id="shiftMinus" title="所有時間往前 0.1 秒">全部 −0.1</button>
+        <button id="shiftPlus" title="所有時間往後 0.1 秒">全部 +0.1</button>
+      </div>
+      <div id="aiBox" class="ai-box">
+        <div class="row">
+          <button id="aiRun" class="primary">AI 自動對時間</button>
+          <label class="field inline">準確度
+            <select id="aiModel">
+              <option value="onnx-community/whisper-small_timestamped">準確（第一次下載約 240 MB）</option>
+              <option value="onnx-community/whisper-base_timestamped">快速（第一次下載約 80 MB）</option>
+            </select>
+          </label>
+          <button id="aiStop" hidden>停止</button>
+          <button id="aiUndo" hidden>還原成 AI 對之前</button>
+          <button id="aiGoSing" class="primary" hidden>去練唱</button>
+        </div>
+        <div id="aiBar" class="ai-bar" hidden><i></i></div>
+        <p id="aiNote" class="muted">AI 會聽整首歌，把每句歌詞對到它聽到的位置。三、四分鐘的歌大約要兩、三分鐘。對完再聽一次，粉紅色標記的句子比較沒把握，請特別檢查。</p>
+      </div>
+      <canvas id="waveAll" class="wave-all" height="56" aria-label="整首歌的波形，點一下跳到那裡"></canvas>
+      <canvas id="waveZoom" class="wave-zoom" height="120" aria-label="目前附近 10 秒的波形，可以拖動句子的開始線"></canvas>
+      <div class="tapbar">
+        <button id="tap" class="tap">這句開始了<kbd>空白鍵</kbd></button>
+        <button id="tapEnd">這句唱完了<kbd>Enter</kbd></button>
+        <button id="tapUndo">復原<kbd>Backspace</kbd></button>
+        <p id="tapHint" class="muted"></p>
+      </div>
+      <ol id="timeList" class="time-list"></ol>
+      <p class="muted tips">快速排法：按「播放」，每聽到一句開頭就按一次空白鍵。間奏前那句唱完時按 Enter，畫面才知道要停多久。按錯了按 Backspace。之後可以在上面的放大波形裡直接拖動粉紅色的開始線（藍色虛線是結尾）微調，或點每句旁邊的 −／＋。快捷鍵：P 播放暫停，← → 前後 2 秒，↑ ↓ 換要打點的句子。</p>
+    </div>
+  </section>
+
+  <!-- 練唱 -->
+  <section id="v-sing" class="view" hidden>
+    <div id="stage" class="stage">
+      <canvas id="roll" class="roll" aria-hidden="true"></canvas>
+      <div class="lyric-area">
+      <div id="lines" class="lines"></div>
+      <div id="countdown" class="countdown" hidden><i></i><i></i><i></i><span></span></div>
+      <div id="untimed" class="untimed" hidden>
+        <p>這首歌還沒排時間。</p>
+        <button id="goAi" class="primary">讓 AI 自動對時間</button>
+        <button id="goTime">自己排時間</button>
+      </div>
+      </div>
+      <canvas id="lane" class="lane" aria-hidden="true"></canvas>
+    </div>
+    <div class="singbar">
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="播放位置">
+      <div class="row">
+        <button id="sPrev" title="上一句（←）">上一句</button>
+        <button id="sPlay" class="primary wide" title="播放／暫停（空白鍵）">播放</button>
+        <button id="sNext" title="下一句（→）">下一句</button>
+        <button id="sLoop" aria-pressed="false" title="一直重複目前這句（L）">重複這句</button>
+        <span id="sClock" class="clock">0:00 / 0:00</span>
+        <span class="spacer"></span>
+        <label class="field inline">速度
+          <select id="sRate">
+            <option value="0.5">0.5×</option>
+            <option value="0.6">0.6×</option>
+            <option value="0.75">0.75×</option>
+            <option value="0.85">0.85×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.1">1.1×</option>
+            <option value="1.25">1.25×</option>
+          </select>
+        </label>
+        <label class="field inline">大字
+          <select id="sMain"></select>
+        </label>
+        <span id="sTracks" class="row chips"></span>
+        <button id="sSmaller" title="字小一點（−）">A−</button>
+        <button id="sBigger" title="字大一點（+）">A+</button>
+        <button id="sFull" title="全螢幕（F）">全螢幕</button>
+        <button id="sExport">匯出</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="exportMenu" class="menu" hidden>
+  <button data-export="lrc">LRC 歌詞檔（所有語言）</button>
+  <button data-export="lrc-main">LRC 歌詞檔（只有大字那行）</button>
+  <button data-export="json">練唱機歌曲檔（歌詞＋時間，不含音檔）</button>
+</div>
+
+<input id="fileLyrics" type="file" accept=".txt,.lrc,.md,.json,text/plain" hidden>
+<input id="fileAudio" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus" hidden>
+<input id="fileImport" type="file" accept=".txt,.lrc,.md,.json,text/plain" multiple hidden>
+<audio id="au" preload="auto"></audio>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="lyrics.js"></script>
+<script src="align.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
